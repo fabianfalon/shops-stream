@@ -11,6 +11,7 @@ from src.api.dto import (
     UpdateUserRequest,
     UserResponse,
 )
+from src.application.event_publishers import UserEventPublisher
 from src.application.use_cases import (
     CreateUserUseCase,
     GetUserUseCase,
@@ -19,7 +20,6 @@ from src.application.use_cases import (
 )
 from src.config import settings
 from src.domain.repositories import UserRepository
-from src.infrastructure.events import publish_user_created, publish_user_updated
 from src.infrastructure.password import hash_password, verify_password
 from src.infrastructure.repositories import InMemoryUserRepository
 
@@ -32,8 +32,9 @@ def get_user_repository(request: Request) -> UserRepository:
     return getattr(request.app.state, "user_repository", InMemoryUserRepository())
 
 
-def get_kafka(request: Request):
-    return getattr(request.app.state, "kafka", None)
+def get_user_event_publisher(request: Request) -> UserEventPublisher | None:
+    """Publisher de eventos de usuario (inyectado en lifespan). La aplicación decide cuándo publicar."""
+    return getattr(request.app.state, "user_event_publisher", None)
 
 
 @auth_router.post("/login", response_model=LoginResponse)
@@ -45,7 +46,7 @@ async def login(
     if not user or not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     token = create_access_token(
-        payload={"sub": str(user.id), "email": user.email},
+        payload={"sub": str(user.id), "email": user.email.value},
         secret=settings.jwt_secret,
         expiry_sec=settings.jwt_expiry_sec,
     )
@@ -53,7 +54,7 @@ async def login(
         access_token=token,
         token_type="bearer",
         user_id=str(user.id),
-        email=user.email,
+        email=user.email.value,
     )
 
 
@@ -66,12 +67,11 @@ async def list_users(repo: UserRepository = Depends(get_user_repository)):
 
 @router.post("", response_model=UserResponse)
 async def create_user(
-    request: Request,
     body: CreateUserRequest,
     repo: UserRepository = Depends(get_user_repository),
-    kafka=Depends(get_kafka),
+    event_publisher: UserEventPublisher | None = Depends(get_user_event_publisher),
 ):
-    use_case = CreateUserUseCase(repo)
+    use_case = CreateUserUseCase(repo, event_publisher=event_publisher)
     try:
         password_hash = hash_password(body.password)
         user = await use_case.execute(
@@ -79,7 +79,6 @@ async def create_user(
             full_name=body.full_name,
             password_hash=password_hash,
         )
-        await publish_user_created(kafka, str(user.id), user.email, user.full_name)
         return UserResponse.from_entity(user)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -102,9 +101,9 @@ async def update_user(
     user_id: UUID,
     body: UpdateUserRequest,
     repo: UserRepository = Depends(get_user_repository),
-    kafka=Depends(get_kafka),
+    event_publisher: UserEventPublisher | None = Depends(get_user_event_publisher),
 ):
-    use_case = UpdateUserUseCase(repo)
+    use_case = UpdateUserUseCase(repo, event_publisher=event_publisher)
     user = await use_case.execute(
         user_id,
         full_name=body.full_name,
@@ -112,5 +111,4 @@ async def update_user(
     )
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    await publish_user_updated(kafka, str(user.id), user.email, user.full_name)
     return UserResponse.from_entity(user)

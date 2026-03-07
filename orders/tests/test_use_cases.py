@@ -15,7 +15,7 @@ async def test_create_order(order_repository):
     order = await use_case.execute(user_id=user_id, items=items)
     assert order.user_id == user_id
     assert order.status == OrderStatus.PENDING
-    assert order.total_amount == 21.0
+    assert float(order.total_amount.amount) == 21.0
     assert len(order.items) == 1
 
 

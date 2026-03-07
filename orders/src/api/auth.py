@@ -25,7 +25,7 @@ async def get_current_user_id(
         if not sub:
             raise HTTPException(status_code=401, detail="Invalid token")
         return UUID(sub)
-    except Exception as e:
-        if isinstance(e, HTTPException):
+    except Exception as exc:
+        if isinstance(exc, HTTPException):
             raise
         raise HTTPException(status_code=401, detail="Invalid or expired token")
