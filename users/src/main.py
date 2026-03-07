@@ -27,6 +27,8 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     from shared.kafka import KafkaClient
 
+    from src.infrastructure.events import KafkaUserEventPublisher
+
     app.state.user_repository = InMemoryUserRepository()
     client = KafkaClient(bootstrap_servers=settings.kafka_bootstrap_servers)
     try:
@@ -35,6 +37,7 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("Kafka no disponible: %s. Eventos no se publicarán.", e)
         app.state.kafka = None
+    app.state.user_event_publisher = KafkaUserEventPublisher(getattr(app.state, "kafka", None))
     logger.info("Users service starting")
     yield
     if app.state.kafka:

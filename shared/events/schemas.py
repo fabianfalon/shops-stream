@@ -1,9 +1,9 @@
 """
 Schemas de eventos compartidos entre microservicios.
 Formato simple para que sea fácil de entender y extender.
+Valores de status de orden ("pending", "confirmed", etc.) alineados con orders/domain.
 """
 from datetime import datetime
-from enum import Enum
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -32,21 +32,14 @@ class UserUpdatedEvent(EventBase):
     full_name: Optional[str] = None
 
 
-# --- Eventos de Orders ---
-class OrderStatus(str, Enum):
-    PENDING = "pending"
-    CONFIRMED = "confirmed"
-    SHIPPED = "shipped"
-    CANCELLED = "cancelled"
-
-
+# --- Eventos de Orders (status: ver OrderStatus en orders/domain/entities.py) ---
 class OrderCreatedEvent(EventBase):
     event_type: str = "order.created"
     order_id: str
     user_id: str
     items: list[dict]  # [{"product_id": "...", "quantity": 2}]
     total_amount: float
-    status: str = OrderStatus.PENDING.value
+    status: str = "pending"
 
 
 class OrderStatusChangedEvent(EventBase):

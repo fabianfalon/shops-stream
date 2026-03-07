@@ -36,7 +36,7 @@ class UserResponse(BaseModel):
     def from_entity(cls, user) -> "UserResponse":
         return cls(
             id=str(user.id),
-            email=user.email,
+            email=user.email.value,
             full_name=user.full_name,
             created_at=user.created_at.isoformat(),
             updated_at=user.updated_at.isoformat(),

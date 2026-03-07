@@ -39,13 +39,13 @@ class OrderResponse(BaseModel):
                 OrderItemResponse(
                     product_id=str(i.product_id),
                     quantity=i.quantity,
-                    unit_price=i.unit_price,
-                    subtotal=i.subtotal,
+                    unit_price=float(i.unit_price.amount),
+                    subtotal=float(i.subtotal.amount),
                 )
                 for i in order.items
             ],
             status=order.status.value,
-            total_amount=order.total_amount,
+            total_amount=float(order.total_amount.amount),
             created_at=order.created_at.isoformat(),
             updated_at=order.updated_at.isoformat(),
         )

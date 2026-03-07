@@ -26,8 +26,17 @@ async def setup_event_handlers(
         order_id = event_data.get("order_id")
         logger.info("[INVENTORY] Consumiendo evento order.created → orden %s", order_id)
         for item in event_data.get("items", []):
-            product_id = UUID(item["product_id"])
-            quantity = int(item["quantity"])
+            product_id_raw = item.get("product_id")
+            quantity_raw = item.get("quantity")
+            if product_id_raw is None or quantity_raw is None:
+                logger.warning("[INVENTORY] Item inválido (falta product_id o quantity): %s", item)
+                continue
+            try:
+                product_id = UUID(product_id_raw)
+                quantity = int(quantity_raw)
+            except (ValueError, TypeError):
+                logger.warning("[INVENTORY] Item con product_id o quantity inválidos: %s", item)
+                continue
             result = await reserve_use_case.execute(
                 product_id=product_id,
                 quantity=quantity,
@@ -51,8 +60,17 @@ async def setup_event_handlers(
         order_id = event_data.get("order_id")
         logger.info("[INVENTORY] Consumiendo evento order.status_changed (cancelled) → orden %s", order_id)
         for item in event_data.get("items") or []:
-            product_id = UUID(item["product_id"])
-            quantity = int(item["quantity"])
+            product_id_raw = item.get("product_id")
+            quantity_raw = item.get("quantity")
+            if product_id_raw is None or quantity_raw is None:
+                logger.warning("[INVENTORY] Item inválido (falta product_id o quantity): %s", item)
+                continue
+            try:
+                product_id = UUID(product_id_raw)
+                quantity = int(quantity_raw)
+            except (ValueError, TypeError):
+                logger.warning("[INVENTORY] Item con product_id o quantity inválidos: %s", item)
+                continue
             result = await release_use_case.execute(product_id=product_id, quantity=quantity)
             if result is None:
                 logger.warning("[INVENTORY] Producto %s no encontrado al liberar stock", product_id)

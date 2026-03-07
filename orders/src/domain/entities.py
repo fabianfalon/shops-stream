@@ -4,6 +4,8 @@ from datetime import datetime
 from enum import Enum
 from uuid import UUID
 
+from .value_objects import Money
+
 
 class OrderStatus(str, Enum):
     PENDING = "pending"
@@ -16,11 +18,11 @@ class OrderStatus(str, Enum):
 class OrderItem:
     product_id: UUID
     quantity: int
-    unit_price: float
+    unit_price: Money
 
     @property
-    def subtotal(self) -> float:
-        return self.quantity * self.unit_price
+    def subtotal(self) -> Money:
+        return self.unit_price * self.quantity
 
 
 @dataclass
@@ -31,7 +33,7 @@ class Order:
     user_id: UUID
     items: list[OrderItem]
     status: OrderStatus
-    total_amount: float
+    total_amount: Money
     created_at: datetime
     updated_at: datetime
 

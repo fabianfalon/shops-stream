@@ -11,7 +11,7 @@ async def test_create_user(user_repository):
         full_name="Nuevo Usuario",
         password_hash="$2b$12$dummy",
     )
-    assert user.email == "nuevo@test.com"
+    assert user.email.value == "nuevo@test.com"
     assert user.full_name == "Nuevo Usuario"
     assert user.id is not None
 

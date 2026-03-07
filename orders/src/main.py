@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     from shared.kafka import KafkaClient
 
+    from src.infrastructure.events import KafkaOrderEventPublisher
     from src.infrastructure.repositories import InMemoryOrderRepository
 
     app.state.order_repository = InMemoryOrderRepository()
@@ -38,6 +39,7 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("Kafka no disponible: %s. Eventos no se publicarán.", e)
         app.state.kafka = None
+    app.state.order_event_publisher = KafkaOrderEventPublisher(getattr(app.state, "kafka", None))
     consumer_task = None
     if getattr(app.state, "kafka", None):
         try:
