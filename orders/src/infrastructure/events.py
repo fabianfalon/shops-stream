@@ -2,12 +2,15 @@
 import uuid
 from typing import TYPE_CHECKING
 
+from shared.observability import get_logger
 from src.application.event_publishers import OrderEventPublisher
 from src.config import settings
 from src.domain.entities import Order
 
 if TYPE_CHECKING:
     from shared.kafka import KafkaClient
+
+logger = get_logger(__name__)
 
 
 class KafkaOrderEventPublisher(OrderEventPublisher):
@@ -40,6 +43,14 @@ class KafkaOrderEventPublisher(OrderEventPublisher):
             event.model_dump(mode="json"),
             key=str(order.id),
         )
+        logger.info(
+            "event_published",
+            event_type="order.created",
+            topic=settings.kafka_topic_orders,
+            order_id=str(order.id),
+            user_id=str(order.user_id),
+            event_id=event.event_id,
+        )
 
     async def publish_order_status_changed(
         self,
@@ -65,4 +76,13 @@ class KafkaOrderEventPublisher(OrderEventPublisher):
             settings.kafka_topic_orders,
             event.model_dump(mode="json"),
             key=str(order.id),
+        )
+        logger.info(
+            "event_published",
+            event_type="order.status_changed",
+            topic=settings.kafka_topic_orders,
+            order_id=str(order.id),
+            previous_status=previous_status,
+            new_status=order.status.value,
+            event_id=event.event_id,
         )

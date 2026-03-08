@@ -1,0 +1,37 @@
+# Promtail — recoge logs de contenedores Docker y los envía a Loki.
+# Requiere acceso al socket de Docker y al directorio de logs de contenedores.
+
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+    batchwait: 1s
+    batchsize: 102400
+
+scrape_configs:
+  - job_name: docker
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 5s
+    relabel_configs:
+      # Ruta del archivo de log del contenedor (formato json-file de Docker)
+      - source_labels: ['__meta_docker_container_id']
+        regex: '(.+)'
+        target_label: __path__
+        replacement: /var/lib/docker/containers/$1/$1-json.log
+      # Etiqueta 'container' con el nombre del contenedor (ej. shopstream-users-1)
+      - source_labels: ['__meta_docker_container_name']
+        regex: '/(.*)'
+        target_label: container
+      # Solo logs de los microservicios (users, orders, inventory)
+      - source_labels: ['__meta_docker_container_name']
+        regex: '/.*(users|orders|inventory).*'
+        action: keep
+    pipeline_stages:
+      # Docker escribe cada línea como JSON: {"log":"...","stream":"stdout|stderr","time":"..."}
+      - docker: {}

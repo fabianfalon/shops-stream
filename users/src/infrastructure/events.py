@@ -3,12 +3,15 @@ import uuid
 from typing import TYPE_CHECKING
 
 from shared.events import UserCreatedEvent, UserUpdatedEvent
+from shared.observability import get_logger
 from src.application.event_publishers import UserEventPublisher
 from src.config import settings
 from src.domain.entities import User
 
 if TYPE_CHECKING:
     from shared.kafka import KafkaClient
+
+logger = get_logger(__name__)
 
 
 class KafkaUserEventPublisher(UserEventPublisher):
@@ -33,6 +36,13 @@ class KafkaUserEventPublisher(UserEventPublisher):
             event.model_dump(mode="json"),
             key=str(user.id),
         )
+        logger.info(
+            "event_published",
+            event_type="user.created",
+            topic=settings.kafka_topic_users,
+            user_id=str(user.id),
+            event_id=event.event_id,
+        )
 
     async def publish_user_updated(
         self,
@@ -54,4 +64,11 @@ class KafkaUserEventPublisher(UserEventPublisher):
             settings.kafka_topic_users,
             event.model_dump(mode="json"),
             key=str(user.id),
+        )
+        logger.info(
+            "event_published",
+            event_type="user.updated",
+            topic=settings.kafka_topic_users,
+            user_id=str(user.id),
+            event_id=event.event_id,
         )
