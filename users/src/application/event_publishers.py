@@ -1,4 +1,4 @@
-"""Interfaces para publicar eventos de usuario. La aplicación decide cuándo; la infra implementa cómo."""
+"""Interfaces para publicar eventos de usuario."""
 from abc import ABC, abstractmethod
 from typing import Optional
 

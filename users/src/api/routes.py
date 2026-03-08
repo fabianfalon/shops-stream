@@ -1,9 +1,15 @@
-"""Rutas HTTP del servicio users."""
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 
-from shared.auth import create_access_token
+from shared.auth import create_access_token_rs256
+from src.api.dependencies import (
+    get_create_user_use_case,
+    get_get_user_use_case,
+    get_list_users_use_case,
+    get_update_user_use_case,
+    get_user_repository,
+)
 from src.api.dto import (
     CreateUserRequest,
     LoginRequest,
@@ -11,7 +17,6 @@ from src.api.dto import (
     UpdateUserRequest,
     UserResponse,
 )
-from src.application.event_publishers import UserEventPublisher
 from src.application.use_cases import (
     CreateUserUseCase,
     GetUserUseCase,
@@ -21,20 +26,9 @@ from src.application.use_cases import (
 from src.config import settings
 from src.domain.repositories import UserRepository
 from src.infrastructure.password import hash_password, verify_password
-from src.infrastructure.repositories import InMemoryUserRepository
 
 router = APIRouter(prefix="/users", tags=["users"])
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
-
-
-def get_user_repository(request: Request) -> UserRepository:
-    """Usa el repositorio compartido (app.state) para que login vea los usuarios creados."""
-    return getattr(request.app.state, "user_repository", InMemoryUserRepository())
-
-
-def get_user_event_publisher(request: Request) -> UserEventPublisher | None:
-    """Publisher de eventos de usuario (inyectado en lifespan). La aplicación decide cuándo publicar."""
-    return getattr(request.app.state, "user_event_publisher", None)
 
 
 @auth_router.post("/login", response_model=LoginResponse)
@@ -45,9 +39,9 @@ async def login(
     user = await repo.get_by_email(body.email)
     if not user or not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
-    token = create_access_token(
+    token = create_access_token_rs256(
         payload={"sub": str(user.id), "email": user.email.value},
-        secret=settings.jwt_secret,
+        private_key_pem_or_path=settings.jwt_private_key_path,
         expiry_sec=settings.jwt_expiry_sec,
     )
     return LoginResponse(
@@ -59,8 +53,9 @@ async def login(
 
 
 @router.get("", response_model=list[UserResponse])
-async def list_users(repo: UserRepository = Depends(get_user_repository)):
-    use_case = ListUsersUseCase(repo)
+async def list_users(
+    use_case: ListUsersUseCase = Depends(get_list_users_use_case),
+):
     users = await use_case.execute()
     return [UserResponse.from_entity(u) for u in users]
 
@@ -68,10 +63,8 @@ async def list_users(repo: UserRepository = Depends(get_user_repository)):
 @router.post("", response_model=UserResponse)
 async def create_user(
     body: CreateUserRequest,
-    repo: UserRepository = Depends(get_user_repository),
-    event_publisher: UserEventPublisher | None = Depends(get_user_event_publisher),
+    use_case: CreateUserUseCase = Depends(get_create_user_use_case),
 ):
-    use_case = CreateUserUseCase(repo, event_publisher=event_publisher)
     try:
         password_hash = hash_password(body.password)
         user = await use_case.execute(
@@ -87,9 +80,8 @@ async def create_user(
 @router.get("/{user_id}", response_model=UserResponse)
 async def get_user(
     user_id: UUID,
-    repo: UserRepository = Depends(get_user_repository),
+    use_case: GetUserUseCase = Depends(get_get_user_use_case),
 ):
-    use_case = GetUserUseCase(repo)
     user = await use_case.execute(user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -100,10 +92,8 @@ async def get_user(
 async def update_user(
     user_id: UUID,
     body: UpdateUserRequest,
-    repo: UserRepository = Depends(get_user_repository),
-    event_publisher: UserEventPublisher | None = Depends(get_user_event_publisher),
+    use_case: UpdateUserUseCase = Depends(get_update_user_use_case),
 ):
-    use_case = UpdateUserUseCase(repo, event_publisher=event_publisher)
     user = await use_case.execute(
         user_id,
         full_name=body.full_name,

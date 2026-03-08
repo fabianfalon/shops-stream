@@ -1,4 +1,3 @@
-"""Punto de entrada del servicio users."""
 import logging
 from contextlib import asynccontextmanager
 
@@ -6,8 +5,8 @@ from fastapi import FastAPI
 
 from shared.middleware import RequestIDMiddleware
 from src.api.routes import auth_router, router
+from src.bootstrap import create_user_repository
 from src.config import settings
-from src.infrastructure.repositories import InMemoryUserRepository
 
 if settings.sentry_dsn:
     import sentry_sdk
@@ -29,7 +28,7 @@ async def lifespan(app: FastAPI):
 
     from src.infrastructure.events import KafkaUserEventPublisher
 
-    app.state.user_repository = InMemoryUserRepository()
+    app.state.user_repository = create_user_repository(settings)
     client = KafkaClient(bootstrap_servers=settings.kafka_bootstrap_servers)
     try:
         await client.start()

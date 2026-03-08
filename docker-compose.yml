@@ -45,9 +45,11 @@ services:
       dockerfile: users/Dockerfile
     ports:
       - "8001:8000"
+    volumes:
+      - ./shared/auth/keys:/app/shared/auth/keys:ro
     environment:
       USERS_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      USERS_JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      USERS_JWT_PRIVATE_KEY_PATH: /app/shared/auth/keys/jwt_private.pem
     depends_on:
       kafka:
         condition: service_healthy
@@ -64,9 +66,11 @@ services:
       dockerfile: orders/Dockerfile
     ports:
       - "8002:8000"
+    volumes:
+      - ./shared/auth/keys:/app/shared/auth/keys:ro
     environment:
       ORDERS_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      ORDERS_JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      ORDERS_JWT_PUBLIC_KEY_PATH: /app/shared/auth/keys/jwt_public.pem
     depends_on:
       kafka:
         condition: service_healthy
