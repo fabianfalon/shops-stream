@@ -47,6 +47,10 @@ coverage.xml
 .env.local
 .env.*.local
 *.pem
+# Clave pública JWT sí se versiona (excepción)
+!shared/auth/keys/jwt_public.pem
+# Clave privada JWT nunca
+shared/auth/keys/jwt_private.pem
 
 # Logs
 *.log
