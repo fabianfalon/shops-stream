@@ -1,17 +1,18 @@
 """
 Consumidor de eventos Kafka para la capa de aplicación de inventario.
 Siguiendo principios DDD, coordina entre infraestructura (Kafka) y aplicación (handlers).
+Logs estructurados para Loki (event_type, order_id, event_id).
 """
-import logging
 from typing import Any
 
 from shared.kafka import KafkaClient
+from shared.observability import get_logger
 
 from src.domain.repositories import ProductRepository
 
 from .event_handlers import setup_event_handlers
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class InventoryEventConsumer:
@@ -51,10 +52,18 @@ class InventoryEventConsumer:
             raise
 
     async def _event_handler(self, event_data: dict[str, Any]) -> None:
-        """Handler genérico: despacha por event_type al handler registrado."""
+        """Handler genérico: despacha por event_type al handler registrado. Log estructurado para Loki."""
         try:
             event_type = event_data.get("event_type")
-            logger.info("Evento recibido: %s", event_type)
+            order_id = event_data.get("order_id")
+            event_id = event_data.get("event_id")
+            logger.info(
+                "event_consumed",
+                event_type=event_type,
+                order_id=order_id,
+                event_id=event_id,
+                new_status=event_data.get("new_status"),
+            )
 
             # Clave compuesta para order.status_changed cuando es cancelación
             handler_key = event_type
@@ -65,12 +74,17 @@ class InventoryEventConsumer:
 
             if handler:
                 await handler(event_data)
-                logger.info("Handler ejecutado: %s", handler_key)
+                logger.info("event_handled", handler_key=handler_key, event_type=event_type, order_id=order_id)
             else:
-                logger.debug("No hay handler para evento: %s", event_type)
+                logger.debug("no_handler_for_event", event_type=event_type)
 
         except Exception as e:
-            logger.exception("Error procesando evento %s: %s", event_data.get("event_type"), e)
+            logger.exception(
+                "event_processing_error",
+                event_type=event_data.get("event_type"),
+                order_id=event_data.get("order_id"),
+                error=str(e),
+            )
 
 
 async def create_inventory_event_consumer(

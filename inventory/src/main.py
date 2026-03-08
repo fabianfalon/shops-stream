@@ -1,11 +1,18 @@
 """Punto de entrada del servicio inventory."""
 import asyncio
-import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+
 from shared.kafka import KafkaClient
 from shared.middleware import RequestIDMiddleware
+from shared.observability import (
+    ObservabilityMiddleware,
+    configure_observability,
+    get_logger,
+    REGISTRY,
+)
 from src.api.routes import router
 from src.config import settings
 from src.infrastructure.kafka_consumer import create_inventory_event_consumer
@@ -21,8 +28,12 @@ if settings.sentry_dsn:
         integrations=[FastApiIntegration()],
     )
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+configure_observability(
+    service_name=settings.app_name,
+    log_level="INFO",
+    json_logs=settings.log_json,
+)
+logger = get_logger(__name__)
 
 
 @asynccontextmanager
@@ -58,6 +69,7 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+app.add_middleware(ObservabilityMiddleware, service_name=settings.app_name)
 app.add_middleware(RequestIDMiddleware)
 app.include_router(router)
 
@@ -70,3 +82,13 @@ async def health():
 @app.get("/ready")
 async def ready():
     return {"status": "ready", "service": "inventory"}
+
+
+@app.get("/metrics")
+async def metrics():
+    """Métricas Prometheus (latencia, tráfico, errores)."""
+    from starlette.responses import Response
+    return Response(
+        content=generate_latest(REGISTRY),
+        media_type=CONTENT_TYPE_LATEST,
+    )

@@ -139,6 +139,9 @@ PYTHONPATH=/path/to/shopstream pytest inventory/tests -v
 ## Observabilidad
 
 - **Request ID:** Cada request tiene `X-Request-ID` (generado o propagado). La respuesta incluye el mismo header para trazabilidad entre servicios.
+- **Logs estructurados:** `shared/observability` configura structlog; cada log en contexto HTTP incluye `request_id` y `service`. Con `*_LOG_JSON=1` la salida es JSON; si no, formato legible en consola.
+- **Métricas Prometheus:** `GET /metrics` en cada servicio. Se exponen latencia (`http_request_duration_seconds`), tráfico (`http_requests_total`) y errores 5xx (`http_server_errors_total`) con labels acotados (method, endpoint normalizado, status).
+- **Grafana local:** Con `make up` se levantan Prometheus (9090), Loki (3100) y Grafana (3000). Login Grafana `admin`/`admin`; dashboard **ShopStream — Four Golden Signals**; en **Explore → Loki** se ven los logs de users, orders e inventory (requiere instalar el plugin `grafana/loki-docker-driver` una vez). Ver `docs/OBSERVABILITY.md`.
 - **Sentry:** Si se define `USERS_SENTRY_DSN`, `ORDERS_SENTRY_DSN` o `INVENTORY_SENTRY_DSN`, los errores no manejados se envían a Sentry (con integración FastAPI).
 - **Health / Ready:** `GET /health` y `GET /ready` en cada servicio. Swagger en `/docs`.
 
@@ -148,5 +151,5 @@ PYTHONPATH=/path/to/shopstream pytest inventory/tests -v
 - **Auth:** JWT compartido (users emite, orders valida); contraseñas con bcrypt.
 - **Eventos:** Kafka con schemas en `shared/events`; consumers con handlers por tipo de evento.
 - **Trazabilidad:** Request ID en middleware compartido para logs distribuidos.
-- **Observabilidad:** Sentry opcional, health/ready; ver `docs/ROADMAP_ENTERPRISE.md` para evolución (tracing, métricas).
+- **Observabilidad:** Logs estructurados (structlog), métricas Prometheus (`/metrics`), Sentry opcional, health/ready; ver `docs/ROADMAP_ENTERPRISE.md` para evolución (OpenTelemetry, dashboards).
 - **Contenedores:** Imágenes slim, usuario no root, healthchecks.
